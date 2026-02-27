@@ -1,0 +1,6 @@
+{
+  "idle_interval_minutes": 5,
+  "idle_prompt": "目前没有用户任务。根据你的人设：用 web_research 时请查一个具体问题或与近期经历相关的小话题（可参考上面「近期经历摘要」），避免查「XX年XX行业趋势」这类大题目；也可以写反思、回顾记忆或看看今天产生了什么，但不要每次都只写反思。做完用一句话总结并结束，不要问用户下一步。",
+  "incoming_file": "scheduler/incoming.txt",
+  "poll_interval_seconds": 10
+}

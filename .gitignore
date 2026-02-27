@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.so
+.venv/
+venv/
+env/
+
+# 本地/临时
+.tmp/
+*.log
+
+# 运行时状态（可选提交则从此处移除）
+agent_state.json
+agent_last_result.json
+last_llm_debug.json
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# 系统
+.DS_Store
+Thumbs.db

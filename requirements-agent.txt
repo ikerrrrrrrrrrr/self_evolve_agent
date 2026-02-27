@@ -1,0 +1,9 @@
+# Agent 运行依赖（conda 环境 birthplace 内安装: pip install -r requirements-agent.txt）
+langchain-core>=0.3.0
+langchain-ollama>=0.2.0
+langchain-community>=0.3.0
+ddgs>=9.0.0
+trafilatura>=1.0.0   # 可选：用于 web_research 正文提取，未安装时用正则 fallback
+chromadb>=0.4.0
+fastapi>=0.115.0
+uvicorn>=0.32.0

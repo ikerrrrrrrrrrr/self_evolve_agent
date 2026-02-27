@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Birthplace Agent 监控</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 0 auto; padding: 1rem; }
+    h1 { font-size: 1.25rem; margin-top: 0; }
+    section { margin-bottom: 1.5rem; padding: 1rem; border: 1px solid #ddd; border-radius: 6px; }
+    section h2 { font-size: 1rem; margin: 0 0 0.5rem 0; }
+    label { display: block; margin-bottom: 0.25rem; color: #555; }
+    input, textarea { width: 100%; padding: 0.4rem; margin-bottom: 0.5rem; }
+    textarea { min-height: 80px; resize: vertical; }
+    button { padding: 0.4rem 0.8rem; cursor: pointer; margin-right: 0.5rem; }
+    #memories-out, #status-file { white-space: pre-wrap; word-break: break-all; font-size: 0.9rem; }
+    .muted { color: #666; font-size: 0.85rem; }
+
+    /* 记忆：文件资源管理器风格 */
+    .memories-explorer { display: flex; gap: 0; border: 1px solid #ddd; border-radius: 6px; min-height: 320px; overflow: hidden; }
+    .memories-sidebar { width: 180px; min-width: 180px; background: #f5f5f5; border-right: 1px solid #ddd; overflow-y: auto; }
+    .memories-sidebar h3 { margin: 0; padding: 0.5rem 0.75rem; font-size: 0.85rem; color: #555; border-bottom: 1px solid #ddd; }
+    .memories-date-list { list-style: none; margin: 0; padding: 0.25rem 0; }
+    .memories-date-list li { margin: 0; padding: 0.35rem 0.75rem; cursor: pointer; font-size: 0.9rem; }
+    .memories-date-list li:hover { background: #e8e8e8; }
+    .memories-date-list li.active { background: #d0e3ff; font-weight: 500; }
+    .memories-content { flex: 1; padding: 0.75rem 1rem; overflow-y: auto; background: #fff; }
+    .memories-content .placeholder { color: #999; font-style: italic; }
+    #memories-out { max-height: 100%; white-space: pre-wrap; word-break: break-all; margin: 0; }
+    .memories-search { padding: 0.5rem 0.75rem; border-bottom: 1px solid #ddd; display: flex; gap: 0.5rem; align-items: center; }
+    .memories-search input { flex: 1; margin: 0; padding: 0.3rem 0.5rem; font-size: 0.85rem; }
+    .memories-search button { padding: 0.25rem 0.5rem; font-size: 0.85rem; }
+
+    .debug-llm-box { margin-top: 0.5rem; border: 1px solid #ddd; border-radius: 6px; padding: 0.75rem; max-height: 60vh; overflow-y: auto; background: #fafafa; }
+    .debug-llm-box pre { white-space: pre-wrap; word-break: break-word; margin: 0; font-size: 0.85rem; }
+    .debug-llm-box .placeholder { color: #999; font-style: italic; }
+    .debug-llm-turn { margin-bottom: 1rem; border: 1px solid #e0e0e0; border-radius: 4px; padding: 0.5rem; background: #fff; }
+    .debug-llm-turn h4 { margin: 0 0 0.35rem 0; font-size: 0.9rem; color: #333; }
+    .debug-llm-label { font-weight: 600; color: #555; font-size: 0.8rem; margin-top: 0.5rem; }
+    .debug-llm-block { margin-top: 0.25rem; padding: 0.35rem; background: #f5f5f5; border-radius: 4px; max-height: 200px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <h1>Birthplace Agent 监控</h1>
+  <p class="muted">通过容器 API 提交任务、查看状态与记忆。关掉本页面后容器内外不交换数据。</p>
+
+  <section>
+    <h2>状态</h2>
+    <p>待处理任务数：<strong id="status-pending">-</strong> &nbsp; 记忆目录：<strong id="status-memories">-</strong></p>
+    <p class="muted" id="status-file">-</p>
+    <button type="button" id="btn-refresh">刷新</button>
+  </section>
+
+  <section>
+    <h2>提交任务</h2>
+    <label for="task-text">任务内容（将入队由调度器执行）</label>
+    <textarea id="task-text" placeholder="输入要给 agent 执行的任务…"></textarea>
+    <button type="button" id="btn-submit">提交</button>
+  </section>
+
+  <section>
+    <h2>LLM Debug（最近一次运行）</h2>
+    <p class="muted">直接展示 LLM 的输入（提示词）与输出（含 thinking/reasoning），工具输出不展示。</p>
+    <button type="button" id="btn-debug-llm">加载</button>
+    <div id="debug-llm-out" class="debug-llm-box"><pre class="placeholder">点击「加载」获取最近一次运行的 LLM 输入/输出</pre></div>
+  </section>
+
+  <section>
+    <h2>记忆</h2>
+    <div class="memories-explorer">
+      <div class="memories-sidebar">
+        <h3>按日期</h3>
+        <ul class="memories-date-list" id="memories-date-list"></ul>
+        <div class="memories-search">
+          <input type="text" id="memories-query" placeholder="关键词检索" />
+          <button type="button" id="btn-memories-search">检索</button>
+        </div>
+      </div>
+      <div class="memories-content">
+        <pre id="memories-out" class="placeholder">在左侧选择日期或使用关键词检索</pre>
+      </div>
+    </div>
+  </section>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

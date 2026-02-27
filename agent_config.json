@@ -1,0 +1,7 @@
+{
+  "model": "qwen3:32b",
+  "base_url": "http://host.docker.internal:11434",
+  "system_prompt_path": "agent_system_prompt.txt",
+  "collaboration_rules": "你可以在需要时拆解子任务，或先规划再执行。复杂任务可先写计划再逐步调用工具。",
+  "layers": []
+}
