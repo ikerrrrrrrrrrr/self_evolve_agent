@@ -1,6 +1,8 @@
-# 项目终极目的
+# 项目终极目的（META_README_for_agent）
 
-自我更新不是目的！自我更新是手段，最终目的是完成用户的任务。
+**本文档供 Agent 与人类查阅**，原名 META_README，现更名为 META_README_for_agent。描述项目目标、技术拍板、实现计划与当前状态。
+
+自我更新不是目的！自我更新是手段，最终目的是完成用户的任务。**产品定位（用户拍板）**：自主生命优先、完成任务为辅——Agent 的主基调是「像人一样持续思考、学习、自主运行」的自主生命体；完成用户任务是重要能力之一，但不喧宾夺主。
 
 ## 项目目标
 
@@ -258,86 +260,87 @@ agent就像一个人一样，住在docker内部。agent允许并且被鼓励有�
 
 在技术拍板与类似工作取舍基础上，按**依赖关系**分阶段实现；每阶段可验收后再进入下一阶段。
 
----
-
-### 阶段 0：基础（当前已有）
-
-- [x] Agent 核心：`agent/`（config、tools、run.py），Ollama + 工具调用，子进程 per 任务由「直接调用 `python -m agent.run`」满足。
-- [x] 工作区约束、自我更新（提示词/配置）写盘、每次 run 时读盘。
-- [x] 示例 `ask_ollama.py`、README、META_README 与技术细节。
-
-**验收**：`conda activate birthplace` 下 `python -m agent.run "任务"` 可完成一次任务并可使用 update_system_prompt / update_agent_config。
+**当前实现状态摘要（截至近期）**：阶段 0～6 均已落地。Agent 具备：工具按文件拆分（`agent/tools/` + `custom_*.py` 扩展）、联网调研（web_research/ddgs）、run_python_code、状态读写（read_agent_state/update_agent_state）、记忆 RAG（Chroma + 按日目录）、调度器（incoming 文件 + 空闲注入）、监控 API（含 /debug/llm）、宿主机前端（host_frontend_ext）。提示词为「身份 + 5 条正向原则」；产品定位为自主生命优先、完成任务为辅。详见 `dev/developing_timeline.md` 与 `README.md`。
 
 ---
 
-### 阶段 1：任务队列与调度器
+### 阶段 0：基础（当前已有）✅
+
+- [x] Agent 核心：`agent/`（config、run、memory_rag、web_research、tools 包），Ollama + 工具调用，子进程 per 任务由调度器 subprocess 调用 `python -m agent.run` 满足。
+- [x] 工作区约束、自我更新（提示词/配置/状态）写盘、每次 run 时读盘。
+- [x] 示例 `ask_ollama.py`、README、META_README_for_agent、API_自检、dev/developing_timeline 等技术文档。
+
+**验收**：`conda activate birthplace` 下 `python -m agent.run "任务"` 可完成一次任务并可使用 update_system_prompt / update_agent_config / update_agent_state。
+
+---
+
+### 阶段 1：任务队列与调度器 ✅
 
 **目标**：单 FIFO 队列；用户任务优先；每次只跑一个 agent 子进程；调度器不 import agent 内部，仅 subprocess 调用。
 
 **产出**：
-- 调度器进程：从队列取任务（用户 or 空闲），`subprocess.run(["python", "-m", "agent.run", task_text])`，循环。
-- 队列：先内存实现；区分「用户任务」与「空闲任务」（空闲任务由调度器在队列空且距上次空闲超过 N 分钟时注入）。
-- 配置：空闲间隔（如 30 分钟）、空闲提示词固定为「目前没有用户任务，请自行决定做什么」。
+- 调度器进程：`scheduler/`（config、queue、run），从 incoming 文件轮询取任务（用户 or 空闲），`subprocess.run(["python", "-m", "agent.run", task_text])`，循环。
+- 队列：incoming 文件（scheduler/incoming.txt）实现；空闲任务由调度器在队列空且距上次空闲超过 N 分钟时注入。
+- 配置：`scheduler_config.json`（idle_interval_minutes、idle_prompt、incoming_file、poll_interval_seconds）。
 
-**验收**：启动调度器后，手动入队一条用户任务能执行；队列空且过 N 分钟后自动执行一次空闲任务。
+**验收**：启动 `python -m scheduler.run` 后，`--enqueue "任务"` 或写入 incoming 能执行；队列空且过 N 分钟后自动执行空闲任务。
 
 **依赖**：无（在现有 agent.run 之上）。
 
 ---
 
-### 阶段 2：记忆目录与写记忆
+### 阶段 2：记忆目录与写记忆 ✅
 
 **目标**：记忆落盘到工作区 `memories/YYYY/MM/DD/`；单条带 metadata（含 type、created_at、可选 session_id）；agent 具备「写记忆」能力。
 
 **产出**：
-- 目录约定：`memories/YYYY/MM/DD/`，单条文件命名可约定（如 `{timestamp}_{type}.json`）。
-- 单条格式：JSON，字段如 `task_or_question`、`answer_or_content`、`type`（task_result / reflection / fact / experience）、`created_at`、`session_id`（可选）、`summary`（可选）。
-- Agent 工具：`write_memory`（或扩展现有 write 的约定），写入上述目录并自动带 metadata。
+- 目录约定：`memories/YYYY/MM/DD/`，单条文件命名如 `{timestamp}_{type}.json`（含 task_trace、reflection 等）。
+- 单条格式：JSON，字段如 `task_or_question`、`answer_or_content`、`type`、`created_at`、`session_id`（可选）、`summary`（可选）。
+- Agent 工具：`write_memory`（`agent/tools/memory.py`），写入上述目录并自动带 metadata。
 
-**验收**：执行一次任务后，agent 可调用工具将结果或反思写入 `memories/YYYY/MM/DD/`，且文件可读、格式符合约定。
+**验收**：执行一次任务后，agent 可调用 write_memory 将结果或反思写入 `memories/YYYY/MM/DD/`，且文件可读、格式符合约定。
 
 **依赖**：无（仅新增工具与目录约定）。
 
 ---
 
-### 阶段 3：RAG 索引与检索工具
+### 阶段 3：RAG 索引与检索工具 ✅
 
 **目标**：按内容长度阈值自动触发建索引；agent 可主动调用「按问题检索记忆」与「按日浏览」。
 
 **产出**：
-- 索引逻辑：当 `memories/` 下新增内容总长度达到某阈值时，对新增或全量做 embedding 并写入向量库（如 Chroma/FAISS，存工作区内）。
-- Agent 工具：`rag_search(query)`（或 `search_memories`）、`list_memories_by_date(YYYY-MM-DD)`（或通过 list_dir + read_file 约定实现）。RAG 由 agent 在需要时调用。
-- 配置：阈值、embedding 模型（或使用现有 Ollama embedding 若可用）。
+- 索引逻辑：`agent/memory_rag.py`，Chroma + Ollama embedding，存工作区内 `memories/.chroma/`；内容长度达阈值时触发建索引。
+- Agent 工具：`search_memories(query)`、`list_memories_by_date(YYYY-MM-DD)`；每次任务前自动注入「近期经历摘要」（最近 N 条 task_trace 摘要）。
+- 配置：embedding 与阈值在 memory_rag 与 agent_config 中可调。
 
-**验收**：写入若干条记忆后，触发索引；agent 能通过工具按问题搜到相关记忆、按日列出/阅读。
+**验收**：写入若干条记忆后，agent 能通过 search_memories 按问题搜到相关记忆、list_memories_by_date 按日列出/阅读。
 
 **依赖**：阶段 2（记忆目录与格式）。
 
 ---
 
-### 阶段 4：保持活跃与反思建议
+### 阶段 4：保持活跃与反思建议 ✅
 
 **目标**：调度器在队列空时按间隔注入空闲任务；系统提示词中带「建议方向」，不固定动作。
 
 **产出**：
-- 调度器侧：已在阶段 1 完成「空闲任务注入」；本阶段确认间隔与提示词无误，并确保任务执行结束后将「本次输出」可被写入记忆（若 agent 选择写反思）。
-- 最高层提示词：在 `agent_system_prompt.txt` 中增加「无事时建议方向」：回顾近期任务与记忆、更新工作流、检索新信息、写反思到记忆；并加一句「若某次任务或经历值得沉淀，可主动写入记忆（含 type 与摘要）」。
-- 可选：在 config 中增加 `idle_suggestions` 文本块，供 agent 参考而不强制。
+- 调度器侧：阶段 1 已完成空闲任务注入；`scheduler_config.json` 中 `idle_prompt` 要求查具体问题或与近期经历相关，避免大而空题目；任务结束可写反思到记忆。
+- 最高层提示词：`agent_system_prompt.txt` 为「身份 + 用户任务与实践 + 5 条工作方式（正向原则）」；含查实时用 web_research、搜索具体有用、学到可自更、结果为准、说完即止；无事时建议方向由 agent 自选。
+- 可选：状态文件 `agent_state.json`（目标/待办/需求与技能），工具 read_agent_state / update_agent_state；空闲时可优先从状态中选事做。
 
-**验收**：空闲任务被触发时，agent 能自行选择做检索/写反思/更新工作流等，且提示词中可见建议方向与反思写入建议。
+**验收**：空闲任务被触发时，agent 能自行选择检索/写反思/更新工作流/查新等，提示词中可见建议方向与反思写入建议。
 
 **依赖**：阶段 1（调度器）、阶段 2（写记忆）。
 
 ---
 
-### 阶段 5：监控 API
+### 阶段 5：监控 API ✅
 
 **目标**：容器内仅提供 HTTP API；宿主机通过该 API 提交任务、拉取状态/日志、查记忆；关掉浏览器即无交换。
 
 **产出**：
-- FastAPI（或等价）服务：运行在容器内，绑定 0.0.0.0:某端口，由宿主机映射。
-- 接口最小集：提交用户任务（入队）、当前/最近任务状态或日志、记忆列表或按日/关键词查记忆（可复用 RAG 或目录遍历）。
-- 可选：长任务进度用轮询或 SSE（仍由宿主机发起），不引入容器主动推送。
+- FastAPI 服务：`api.py`，容器内 `uvicorn api:app --host 0.0.0.0 --port 8000`，宿主机端口映射访问。
+- 接口：GET /ping、GET /、POST /task、GET /status、GET /memories?date=...|q=...、GET /debug/llm（最近 LLM 输入/输出供前端 debug）。
 
 **验收**：宿主机用 curl 或浏览器访问 API 能提交任务、看到状态与记忆；关闭客户端后容器内调度器与 agent 照常运行。
 
@@ -345,11 +348,11 @@ agent就像一个人一样，住在docker内部。agent允许并且被鼓励有�
 
 ---
 
-### 阶段 6：宿主机前端（可选）
+### 阶段 6：宿主机前端（可选）✅
 
 **目标**：在宿主机上提供网页，连接容器 API，实现「唯一联系是宿主机窗口」的体验。
 
-**产出**：静态页或简单前端，调用阶段 5 的 API；鉴权与端口在宿主机侧；浏览器只访问宿主机。
+**产出**：工作区内 **`host_frontend_ext/`**（index.html + config.js + app.js），复制到宿主机后改 `API_BASE`，浏览器打开即可；鉴权与端口在宿主机侧。
 
 **验收**：打开宿主机上的页面即可提交任务、查看状态与记忆；关掉页面即无数据交换。
 

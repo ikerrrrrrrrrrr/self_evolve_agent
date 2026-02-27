@@ -1,6 +1,6 @@
 # Agent 开发环境说明（容器内）
 
-本文档描述当前工作区的环境与约定，供在本环境中开发或运行 Agent 时参考。
+本文档描述当前工作区的环境与约定，供在本环境中开发或运行 Agent 时参考。**产品定位**：自主生命优先、完成任务为辅的常驻 Agent——像住在容器里的「人」，无用户任务时自选做事（查新、反思、回顾记忆等），有任务时优先完成。
 
 ---
 
@@ -56,14 +56,17 @@ python -m agent.run --interactive       # 交互模式
 
 ### 3.3 工具一览
 
+工具按文件拆分在 `agent/tools/` 下，支持在 `agent/tools/` 内新增 `custom_*.py` 并定义 `TOOLS = [...]` 实现自我扩展，无需改核心代码。
+
 | 工具 | 说明 |
 |------|------|
-| read_file | 读工作区内文件 |
-| write_file | 写工作区内文件 |
-| list_dir | 列目录 |
+| read_file / write_file / list_dir | 工作区内文件读写与列目录 |
 | run_cmd | 在工作区下执行 shell 命令（禁止 sudo/docker 等） |
+| run_python_code | 在工作区内执行 Python 代码片段，写代码后应实际执行并以结果为准 |
+| web_research | 联网调研（ddgs 搜索 + 抓取正文），查实时信息优先用此而非 run_cmd 抓网页 |
 | update_system_prompt | 用新内容替换系统提示词（自我更新） |
 | update_agent_config | 用 JSON 更新配置（协作规则等） |
+| read_agent_state / update_agent_state | 读写目标/待办/需求与技能等状态（agent_state.json） |
 | write_memory | 将记忆写入 memories/年/月/日/（含 type、摘要等 metadata） |
 | search_memories | 按问题 RAG 检索记忆 |
 | list_memories_by_date | 按日（YYYY-MM-DD）列出记忆 |
@@ -96,12 +99,15 @@ conda activate birthplace
 uvicorn api:app --host 0.0.0.0 --port 8000
 ```
 
+- **GET /ping** 最轻量健康检查（不依赖工作区、不 import agent）
+- **GET /** 服务说明与端点列表
 - **POST /task** 提交用户任务（body: `{"text": "任务内容"}`）
-- **GET /status** 当前待处理任务数、incoming 文件路径
+- **GET /status** 当前待处理任务数、incoming 文件路径、是否有记忆目录
 - **GET /memories?date=YYYY-MM-DD** 按日列出记忆
 - **GET /memories?q=查询** 按问题 RAG 检索记忆
+- **GET /debug/llm** 最近一次运行的 LLM 输入/输出（供前端 debug 展示）
 
-**宿主机前端**：工作区内目录 `host_frontend/` 为独立前端（index.html + config.js + app.js），可**整体复制到宿主机**后修改 `config.js` 中的 `API_BASE`，用浏览器打开 index.html 即可提交任务、查状态、查记忆。详见 `host_frontend/README.md`。
+**宿主机前端**：工作区内目录 **`host_frontend_ext/`** 为独立前端（index.html + config.js + app.js），可**整体复制到宿主机**后修改 `config.js` 中的 `API_BASE`，用浏览器打开 index.html 即可提交任务、查状态、查记忆。详见 `host_frontend_ext/README.md`。API 故障排查见 **`API_自检.md`**。
 
 ---
 
@@ -113,7 +119,16 @@ uvicorn api:app --host 0.0.0.0 --port 8000
 
 ---
 
-## 五、常用自检命令（容器内）
+## 五、更多文档
+
+- **开发时间线与踩坑**：`dev/developing_timeline.md`（联网调研、提示词重构、工具拆分、MetaGPT 对比、实验约定等）
+- **设计元文档（供 Agent 与人类查阅）**：`META_README_for_agent.md`（项目目标、技术拍板、实现计划与阶段）
+- **API 自检与故障排查**：`API_自检.md`（Ollama 不通、前端 Empty reply 等）
+- **容器内任务同步记录**：`cursor_task_synchronization_in_containe.md`（从环境搭建到当前能力的对话导出）
+
+---
+
+## 六、常用自检命令（容器内）
 
 ```bash
 # GPU
